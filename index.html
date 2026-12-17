@@ -12,11 +12,8 @@
     <header class="header">
         <div class="logo">♫ VIBE MUSIC</div>
 
-        <div class="search-box">
-            <span>⌕</span>
-            <input type="text" id="searchInput"
-                   placeholder="Search songs...">
-        </div>
+        <!-- Hidden search input required by app.js -->
+        <input type="text" id="searchInput" style="display: none;">
     </header>
 
     <main class="main-content">
@@ -32,7 +29,7 @@
             <div class="section-heading">
                 <div>
                     <h2>All Songs</h2>
-                    <p id="songCount">9 Tracks</p>
+                    <p id="songCount">21 Tracks</p>
                 </div>
 
                 <button id="shuffleBtn" class="shuffle-btn">
@@ -92,7 +89,6 @@
 
     </footer>
 
-    <!-- Load app first, then player -->
     <script src="js/app.js"></script>
     <script src="js/player.js"></script>
 

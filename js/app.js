@@ -1,111 +1,102 @@
 
-// ========================================
-// VIBE MUSIC - SONG LIST
-// ========================================
+const TOTAL_SONGS = 20;
 
-const TOTAL_SONGS = 21;
+// Vibe Music song list
+const songNames = [
+    "Arz Kiya Hai",
+    "Banjaare",
+    "Barsaat",
+    "Yeh Dil Deewana",
+    "Tere Liye",
+    "Party All Night",
+    "One Bottle Down",
+    "Kalyani",
+    "Dilruba Dilnasheen",
+    "Pavazha Malli",
+    "Haseen",
+    "Love Dose",
+    "Blue Eyes",
+    "Dheere Dheere Se",
+    "For A Reason",
+    "Jugraafiya",
+    "Naam Chale",
+    "Jo Tere Sang",
+    "Desi Kalakaar",
+    "Sunflower"
+];
 
+// Create music tracks
 const musicTracks = Array.from({ length: TOTAL_SONGS }, (_, index) => ({
     id: index + 1,
-    title: `Song ${index + 1}`,
+    title: songNames[index],
     artist: "Unknown Artist",
-    file: `assets/songs/song${index + 1}.mp3`,
+    file: `assets/songs/song${index < 9 ? index + 1 : index + 2}.mp3`,
     icon: "♫",
     color: [
-        "#302b63", "#dd2476", "#f7971e",
-        "#41295a", "#2193b0", "#4776e6",
-        "#ee0979", "#414345", "#11998e",
-        "#fc4a1a", "#4568dc", "#b06ab3",
-        "#1d976c", "#c31432", "#355c7d",
-        "#6a3093", "#00b09b", "#753a88",
-        "#cc2b5e", "#3a1c71", "#11998e"
-    ][index % 21]
+        "#ff6b6b",
+        "#6c5ce7",
+        "#00b894",
+        "#0984e3",
+        "#e17055",
+        "#fd79a8",
+        "#a29bfe",
+        "#00cec9"
+    ][index % 8]
 }));
 
+// Get HTML elements
 const songList = document.getElementById("songList");
-const searchInput = document.getElementById("searchInput");
 const songCount = document.getElementById("songCount");
 
-// Display songs
-function renderSongs() {
-
-    const search = searchInput.value.toLowerCase().trim();
-
-    const filteredSongs = musicTracks.filter(song =>
-        song.title.toLowerCase().includes(search) ||
-        song.artist.toLowerCase().includes(search)
-    );
-
-    songCount.textContent = `${filteredSongs.length} Tracks`;
-    songList.innerHTML = "";
-
-    if (filteredSongs.length === 0) {
-        songList.innerHTML =
-            '<p class="empty-message">No songs found.</p>';
-        return;
-    }
-
-    filteredSongs.forEach((song, index) => {
-
-        const row = document.createElement("div");
-        row.className = "song-row";
-        row.dataset.songId = song.id;
-
-        const number = document.createElement("span");
-        number.className = "song-number";
-        number.textContent = index + 1;
-
-        const info = document.createElement("div");
-        info.className = "song-info";
-
-        const cover = document.createElement("div");
-        cover.className = "song-cover";
-        cover.style.background = song.color;
-        cover.textContent = song.icon;
-
-        const details = document.createElement("div");
-
-        const title = document.createElement("h3");
-        title.textContent = song.title;
-
-        const artist = document.createElement("p");
-        artist.textContent = song.artist;
-
-        details.append(title, artist);
-        info.append(cover, details);
-
-        const artistName = document.createElement("span");
-        artistName.className = "song-artist";
-        artistName.textContent = song.artist;
-
-        const playButton = document.createElement("button");
-        playButton.className = "row-play";
-        playButton.textContent = "▶";
-        playButton.title = "Play song";
-
-        playButton.addEventListener("click", event => {
-            event.stopPropagation();
-            playSong(song.id);
-        });
-
-        row.append(number, info, artistName, playButton);
-
-        row.addEventListener("click", () => {
-            playSong(song.id);
-        });
-
-        songList.appendChild(row);
-    });
-
-    if (typeof updateSongHighlight === "function") {
-        updateSongHighlight();
-    }
-
-    console.log("Song list displayed:", filteredSongs.length);
+// Update song count
+if (songCount) {
+    songCount.textContent = `${TOTAL_SONGS} Tracks`;
 }
 
-// Search
-searchInput.addEventListener("input", renderSongs);
+// Display songs
+function displaySongs(songs) {
 
-// Initial display
-renderSongs();
+    if (!songList) return;
+
+    songList.innerHTML = "";
+
+    songs.forEach((song) => {
+
+        const songRow = document.createElement("div");
+        songRow.className = "song-row";
+
+        // Song row design matching style.css
+        songRow.innerHTML = `
+            <span class="song-number">${song.id}</span>
+
+            <div class="song-info">
+                <div class="song-cover"
+                     style="background: ${song.color}">
+                    ${song.icon}
+                </div>
+
+                <div>
+                    <h3>${song.title}</h3>
+                    <p>${song.artist}</p>
+                </div>
+            </div>
+
+            <span class="song-artist">${song.artist}</span>
+
+            <button class="row-play"
+                    aria-label="Play ${song.title}">
+                ▶
+            </button>
+        `;
+
+        // Play selected song
+        songRow.addEventListener("click", () => {
+            playSong(song.id);
+        });
+
+        songList.appendChild(songRow);
+    });
+}
+
+// Load all songs
+displaySongs(musicTracks);
