@@ -1,8 +1,8 @@
 
-// ========================================
-// VIBE MUSIC - MUSIC PLAYER
-// Improved Shuffle + Playback History
-// ========================================
+/* ========================================
+   VIBE MUSIC - MUSIC PLAYER
+   Stable Shuffle + Next + Previous
+======================================== */
 
 const audio = document.getElementById("audioPlayer");
 
@@ -26,16 +26,16 @@ const shuffleControl = document.getElementById("shuffleControl");
 let currentSongIndex = -1;
 let shuffleEnabled = false;
 
-let shuffledOrder = [];
+let shuffleQueue = [];
 let shufflePosition = -1;
 
 let playHistory = [];
 let historyPosition = -1;
 
 
-// ========================================
-// FORMAT TIME
-// ========================================
+/* ========================================
+   TIME FORMAT
+======================================== */
 
 function formatTime(seconds) {
     if (!Number.isFinite(seconds)) return "0:00";
@@ -47,9 +47,9 @@ function formatTime(seconds) {
 }
 
 
-// ========================================
-// SHUFFLE ARRAY
-// ========================================
+/* ========================================
+   RANDOM SHUFFLE
+======================================== */
 
 function shuffleArray(array) {
     const result = [...array];
@@ -64,38 +64,22 @@ function shuffleArray(array) {
 }
 
 
-// ========================================
-// CREATE SHUFFLE ORDER
-// ========================================
+// Create a queue excluding the current song
+function createShuffleQueue(excludeIndex = -1) {
+    const remaining = musicTracks
+        .map((_, index) => index)
+        .filter(index => index !== excludeIndex);
 
-function createShuffleOrder(startIndex = -1) {
-
-    let indexes = musicTracks.map((_, index) => index);
-
-    if (startIndex >= 0) {
-        indexes = indexes.filter(index => index !== startIndex);
-
-        shuffledOrder = [
-            startIndex,
-            ...shuffleArray(indexes)
-        ];
-
-        shufflePosition = 0;
-
-    } else {
-
-        shuffledOrder = shuffleArray(indexes);
-        shufflePosition = -1;
-    }
+    shuffleQueue = shuffleArray(remaining);
+    shufflePosition = -1;
 }
 
 
-// ========================================
-// UPDATE SHUFFLE BUTTONS
-// ========================================
+/* ========================================
+   SHUFFLE BUTTON APPEARANCE
+======================================== */
 
 function updateShuffleButtons() {
-
     if (shuffleBtn) {
         shuffleBtn.classList.toggle("active", shuffleEnabled);
         shuffleBtn.setAttribute("aria-pressed", String(shuffleEnabled));
@@ -108,14 +92,12 @@ function updateShuffleButtons() {
 }
 
 
-// ========================================
-// UPDATE SONG HIGHLIGHT
-// ========================================
+/* ========================================
+   SONG HIGHLIGHT
+======================================== */
 
 function updateSongHighlight() {
-
     document.querySelectorAll(".song-row").forEach(row => {
-
         const isCurrent =
             Number(row.dataset.songId) ===
             musicTracks[currentSongIndex]?.id;
@@ -132,46 +114,40 @@ function updateSongHighlight() {
 }
 
 
-// ========================================
-// PLAYBACK HISTORY
-// ========================================
+/* ========================================
+   PLAYBACK HISTORY
+======================================== */
 
 function addToHistory(index) {
-
-    // Remove future history when a new song is selected
     playHistory = playHistory.slice(0, historyPosition + 1);
 
     playHistory.push(index);
-
     historyPosition = playHistory.length - 1;
 }
 
 
-// ========================================
-// PLAY SONG
-// ========================================
+/* ========================================
+   PLAY SONG
+======================================== */
 
 function playSong(songId, options = {}) {
-
-    const index = musicTracks.findIndex(
-        song => song.id === songId
-    );
+    const index = musicTracks.findIndex(song => song.id === songId);
 
     if (index === -1) return;
 
     const song = musicTracks[index];
 
+    const addHistory = options.addHistory !== false;
     const manual = options.manual !== false;
-    const recordHistory = options.recordHistory !== false;
 
     currentSongIndex = index;
 
-    // Only a manually selected song starts a new shuffle order
+    // Manual selection creates a fresh shuffle queue
     if (shuffleEnabled && manual) {
-        createShuffleOrder(index);
+        createShuffleQueue(index);
     }
 
-    if (recordHistory) {
+    if (addHistory) {
         addToHistory(index);
     }
 
@@ -185,7 +161,6 @@ function playSong(songId, options = {}) {
     miniCover.style.background = song.color;
 
     progress.value = 0;
-
     currentTime.textContent = "0:00";
     duration.textContent = "0:00";
 
@@ -199,51 +174,70 @@ function playSong(songId, options = {}) {
 }
 
 
-// ========================================
-// NEXT SONG
-// ========================================
+/* ========================================
+   SHUFFLE PLAY
+======================================== */
 
-function nextSong() {
-
+function startShufflePlayback() {
     if (musicTracks.length === 0) return;
 
-    if (currentSongIndex === -1) {
+    shuffleEnabled = true;
 
-        if (shuffleEnabled) {
-            createShuffleOrder();
+    // Start a fresh random round
+    createShuffleQueue(currentSongIndex);
 
-            shufflePosition = 0;
+    // Reset old history for the new shuffle session
+    playHistory = [];
+    historyPosition = -1;
 
-            playSong(
-                musicTracks[shuffledOrder[shufflePosition]].id,
-                { manual: false }
-            );
+    updateShuffleButtons();
 
-        } else {
-            playSong(musicTracks[0].id);
-        }
-
+    if (shuffleQueue.length === 0) {
+        // Only one song exists
+        playSong(musicTracks[currentSongIndex].id);
         return;
     }
 
-    // Go forward in history if Previous was used
-    if (historyPosition < playHistory.length - 1) {
+    shufflePosition = 0;
 
+    const nextIndex = shuffleQueue[shufflePosition];
+
+    playSong(musicTracks[nextIndex].id, {
+        manual: false
+    });
+}
+
+
+/* ========================================
+   NEXT SONG
+======================================== */
+
+function nextSong() {
+    if (musicTracks.length === 0) return;
+
+    if (currentSongIndex === -1) {
+        if (shuffleEnabled) {
+            startShufflePlayback();
+        } else {
+            playSong(musicTracks[0].id);
+        }
+        return;
+    }
+
+    // If Previous was used, move forward in history
+    if (historyPosition < playHistory.length - 1) {
         historyPosition++;
 
         const index = playHistory[historyPosition];
 
         if (shuffleEnabled) {
-            const position = shuffledOrder.indexOf(index);
-
-            if (position !== -1) {
-                shufflePosition = position;
-            }
+            const position = shuffleQueue.indexOf(index);
+            if (position !== -1) shufflePosition = position;
         }
 
         playSong(musicTracks[index].id, {
             manual: false,
-            recordHistory: false
+            addHistory: false
         });
 
         return;
@@ -252,25 +246,19 @@ function nextSong() {
     let nextIndex;
 
     if (shuffleEnabled) {
-
-        // Continue the current shuffle round
-        if (shufflePosition < shuffledOrder.length - 1) {
-
+        // Get the next song from the random queue
+        if (shufflePosition + 1 < shuffleQueue.length) {
             shufflePosition++;
-
+            nextIndex = shuffleQueue[shufflePosition];
         } else {
-
-            // Start a new round, excluding the current song
-            createShuffleOrder(currentSongIndex);
-            shufflePosition = 1;
+            // Start a new round, excluding current song
+            createShuffleQueue(currentSongIndex);
+            shufflePosition = 0;
+            nextIndex = shuffleQueue[shufflePosition];
         }
-
-        nextIndex = shuffledOrder[shufflePosition];
-
     } else {
-
-        nextIndex =
-            (currentSongIndex + 1) % musicTracks.length;
+        // Normal sequential playback
+        nextIndex = (currentSongIndex + 1) % musicTracks.length;
     }
 
     playSong(musicTracks[nextIndex].id, {
@@ -279,39 +267,35 @@ function nextSong() {
 }
 
 
-// ========================================
-// PREVIOUS SONG
-// ========================================
+/* ========================================
+   PREVIOUS SONG
+======================================== */
 
 function previousSong() {
-
     if (currentSongIndex === -1) return;
 
-    // Restart current song if more than 3 seconds have played
+    // Restart current song if it has played for 3+ seconds
     if (audio.currentTime > 3) {
         audio.currentTime = 0;
         return;
     }
 
     if (historyPosition > 0) {
-
         historyPosition--;
 
         const previousIndex = playHistory[historyPosition];
 
-        const position = shuffledOrder.indexOf(previousIndex);
-
-        if (shuffleEnabled && position !== -1) {
-            shufflePosition = position;
+        if (shuffleEnabled) {
+            const position = shuffleQueue.indexOf(previousIndex);
+            if (position !== -1) shufflePosition = position;
         }
 
         playSong(musicTracks[previousIndex].id, {
             manual: false,
-            recordHistory: false
+            addHistory: false
         });
 
     } else if (!shuffleEnabled) {
-
         const previousIndex =
             (currentSongIndex - 1 + musicTracks.length) %
             musicTracks.length;
@@ -321,75 +305,17 @@ function previousSong() {
 }
 
 
-// ========================================
-// PLAY / PAUSE
-// ========================================
-
-playBtn.addEventListener("click", () => {
-
-    if (currentSongIndex === -1) {
-
-        if (shuffleEnabled) {
-            nextSong();
-        } else {
-            playSong(musicTracks[0].id);
-        }
-
-        return;
-    }
-
-    if (audio.paused) {
-
-        audio.play().catch(error => console.error(error));
-
-    } else {
-
-        audio.pause();
-    }
-});
-
-
-// ========================================
-// NEXT / PREVIOUS BUTTONS
-// ========================================
-
-nextBtn.addEventListener("click", nextSong);
-prevBtn.addEventListener("click", previousSong);
-
-
-// ========================================
-// SHUFFLE PLAY
-// ========================================
+/* ========================================
+   SHUFFLE TOGGLE
+======================================== */
 
 function toggleShuffle() {
-
     shuffleEnabled = !shuffleEnabled;
 
     if (shuffleEnabled) {
-
-        if (currentSongIndex === -1) {
-
-            // Start with a random song
-            createShuffleOrder();
-
-            shufflePosition = 0;
-
-            updateShuffleButtons();
-
-            playSong(
-                musicTracks[shuffledOrder[0]].id,
-                { manual: false }
-            );
-
-            return;
-        }
-
-        // Keep current song and shuffle the remaining songs
-        createShuffleOrder(currentSongIndex);
-
+        createShuffleQueue(currentSongIndex);
     } else {
-
-        shuffledOrder = [];
+        shuffleQueue = [];
         shufflePosition = -1;
     }
 
@@ -397,29 +323,58 @@ function toggleShuffle() {
 }
 
 
-// Connect both shuffle buttons
+/* ========================================
+   PLAY / PAUSE
+======================================== */
+
+playBtn.addEventListener("click", () => {
+    if (currentSongIndex === -1) {
+        if (shuffleEnabled) {
+            startShufflePlayback();
+        } else {
+            playSong(musicTracks[0].id);
+        }
+        return;
+    }
+
+    if (audio.paused) {
+        audio.play().catch(error => console.error(error));
+    } else {
+        audio.pause();
+    }
+});
+
+
+/* ========================================
+   CONNECT PLAYER BUTTONS
+======================================== */
+
+nextBtn.addEventListener("click", nextSong);
+prevBtn.addEventListener("click", previousSong);
+
+// Top button always starts a fresh shuffle
 if (shuffleBtn) {
-    shuffleBtn.addEventListener("click", toggleShuffle);
+    shuffleBtn.addEventListener("click", startShufflePlayback);
 }
 
+// Bottom icon switches shuffle ON/OFF
 if (shuffleControl) {
     shuffleControl.addEventListener("click", toggleShuffle);
 }
 
 
-// ========================================
-// AUTOMATIC NEXT SONG
-// ========================================
+/* ========================================
+   AUTOMATIC NEXT SONG
+======================================== */
 
 audio.addEventListener("ended", nextSong);
 
 
-// ========================================
-// PROGRESS BAR
-// ========================================
+/* ========================================
+   PROGRESS BAR
+======================================== */
 
 audio.addEventListener("timeupdate", () => {
-
     if (!Number.isFinite(audio.duration) || audio.duration <= 0) {
         return;
     }
@@ -431,33 +386,21 @@ audio.addEventListener("timeupdate", () => {
     duration.textContent = formatTime(audio.duration);
 });
 
-
-// ========================================
-// SONG DURATION
-// ========================================
-
 audio.addEventListener("loadedmetadata", () => {
     duration.textContent = formatTime(audio.duration);
 });
 
-
-// ========================================
-// SEEK SONG
-// ========================================
-
 progress.addEventListener("input", () => {
-
     if (Number.isFinite(audio.duration) && audio.duration > 0) {
-
         audio.currentTime =
             (progress.value / 100) * audio.duration;
     }
 });
 
 
-// ========================================
-// VOLUME CONTROL
-// ========================================
+/* ========================================
+   VOLUME
+======================================== */
 
 audio.volume = Number(volume.value);
 
@@ -466,9 +409,9 @@ volume.addEventListener("input", () => {
 });
 
 
-// ========================================
-// PLAYER STATUS
-// ========================================
+/* ========================================
+   PLAYER STATUS
+======================================== */
 
 audio.addEventListener("play", () => {
     playBtn.textContent = "Ⅱ";
@@ -481,9 +424,9 @@ audio.addEventListener("pause", () => {
 });
 
 
-// ========================================
-// INITIAL SETUP
-// ========================================
+/* ========================================
+   INITIAL SETUP
+======================================== */
 
 updateShuffleButtons();
 
